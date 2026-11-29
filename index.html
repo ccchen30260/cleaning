@@ -167,13 +167,13 @@
                     </div>
                 </div>
 
-                <!-- Upcoming Tasks (Today, Tomorrow, Day After) -->
+                <!-- Upcoming Tasks (6 Days) -->
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                     <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-lg font-semibold text-gray-800">近期待辦作業</h3>
+                        <h3 class="text-lg font-semibold text-gray-800">近期待辦作業 (未來 6 天)</h3>
                         <span class="admin-only hidden text-xs text-blue-600 font-medium">💡 點擊機台標籤可直接開啟執行作業視窗</span>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="dashboard-upcoming-tasks">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="dashboard-upcoming-tasks">
                         <!-- JS Injection -->
                     </div>
                 </div>
@@ -877,13 +877,13 @@
         let currentFilteredLogs = []; 
 
         // 全域衝突排解：只要同一天有保養或調機，就強制拔除清潔
+        // 全域衝突排解：只要同一天有保養，就強制拔除清潔 (允許清潔與調機同一天)
         function resolveConflicts() {
             machines.forEach(m => {
                 ensureArrays(m);
-                if (m.nextMaint.length > 0 || m.nextAdj.length > 0) {
-                    const adjDates = m.nextAdj.map(a => a.date);
+                if (m.nextMaint.length > 0) {
                     m.nextClean = m.nextClean.filter(cleanDate => {
-                        return !m.nextMaint.includes(cleanDate) && !adjDates.includes(cleanDate);
+                        return !m.nextMaint.includes(cleanDate);
                     });
                 }
             });
@@ -1088,8 +1088,8 @@
                     machineNames.forEach(name => {
                         const machine = machines.find(m => m.name === name);
                         if (machine) {
-                            // 若當天已有保養或調機，則不排定清潔
-                            if (machine.nextMaint.includes(item.dateStr) || machine.nextAdj.some(a => a.date === item.dateStr)) {
+                            // 若當天已有保養，則不排定清潔 (允許與調機同一天)
+                            if (machine.nextMaint.includes(item.dateStr)) {
                                 skippedCount++;
                                 return;
                             }
@@ -1106,7 +1106,7 @@
                 closeFixedCleanModal();
                 renderCleaning();
                 if (skippedCount > 0) {
-                    showToast(`成功新增 ${addedCount} 筆，已跳過 ${skippedCount} 筆與保養/調機衝突的排程`, 'success');
+                    showToast(`成功新增 ${addedCount} 筆，已跳過 ${skippedCount} 筆與保養衝突的排程`, 'success');
                 } else {
                     showToast(`已成功新增 ${addedCount} 筆固定清潔排程`);
                 }
@@ -1215,47 +1215,59 @@
                 }
             });
 
-            const tomorrow = getOffsetDate(1);
-            const dayAfterTomorrow = getOffsetDate(2);
-
-            const upcomingData = {
-                today: { date: today, label: '今天', maint: [], clean: [], adj: [] },
-                tomorrow: { date: tomorrow, label: '明天', maint: [], clean: [], adj: [] },
-                dayAfter: { date: dayAfterTomorrow, label: '後天', maint: [], clean: [], adj: [] }
-            };
+            // 準備未來 6 天的資料結構
+            const dayLabels = ['今天', '明天', '後天', '第 4 天', '第 5 天', '第 6 天'];
+            const upcomingList = [];
+            for (let i = 0; i < 6; i++) {
+                upcomingList.push({
+                    offset: i,
+                    date: i === 0 ? today : getOffsetDate(i),
+                    label: dayLabels[i],
+                    maint: [],
+                    clean: [],
+                    adj: []
+                });
+            }
 
             machines.forEach(m => {
                 ensureArrays(m);
                 
-                // 保養檢查 (今天包含今日及已逾期)
-                const dueMaintToday = m.nextMaint.filter(d => d <= today).sort()[0];
-                if (dueMaintToday) upcomingData.today.maint.push({ m, targetDate: dueMaintToday });
-                if (m.nextMaint.includes(tomorrow)) upcomingData.tomorrow.maint.push({ m, targetDate: tomorrow });
-                if (m.nextMaint.includes(dayAfterTomorrow)) upcomingData.dayAfter.maint.push({ m, targetDate: dayAfterTomorrow });
+                upcomingList.forEach(dayObj => {
+                    if (dayObj.offset === 0) {
+                        // 第 1 天 (今天) 包含今日及所有已逾期任務
+                        const dueMaintToday = m.nextMaint.filter(d => d <= today).sort()[0];
+                        if (dueMaintToday) dayObj.maint.push({ m, targetDate: dueMaintToday });
 
-                // 清潔檢查 (今天包含今日及已逾期)
-                const dueCleanToday = m.nextClean.filter(d => d <= today).sort()[0];
-                if (dueCleanToday) upcomingData.today.clean.push({ m, targetDate: dueCleanToday });
-                if (m.nextClean.includes(tomorrow)) upcomingData.tomorrow.clean.push({ m, targetDate: tomorrow });
-                if (m.nextClean.includes(dayAfterTomorrow)) upcomingData.dayAfter.clean.push({ m, targetDate: dayAfterTomorrow });
-                
-                // 調機檢查 (今天包含今日及跨日進行中)
-                const dueAdjToday = m.nextAdj.find(a => a.date <= today);
-                if (dueAdjToday) upcomingData.today.adj.push({ m, targetDate: dueAdjToday.date });
-                if (m.nextAdj.some(a => a.date === tomorrow)) upcomingData.tomorrow.adj.push({ m, targetDate: tomorrow });
-                if (m.nextAdj.some(a => a.date === dayAfterTomorrow)) upcomingData.dayAfter.adj.push({ m, targetDate: dayAfterTomorrow });
+                        const dueCleanToday = m.nextClean.filter(d => d <= today).sort()[0];
+                        if (dueCleanToday) dayObj.clean.push({ m, targetDate: dueCleanToday });
+
+                        const dueAdjToday = m.nextAdj.find(a => a.date <= today);
+                        if (dueAdjToday) dayObj.adj.push({ m, targetDate: dueAdjToday.date });
+                    } else {
+                        // 第 2 ~ 6 天精準比對該日期
+                        if (m.nextMaint.includes(dayObj.date)) {
+                            dayObj.maint.push({ m, targetDate: dayObj.date });
+                        }
+                        if (m.nextClean.includes(dayObj.date)) {
+                            dayObj.clean.push({ m, targetDate: dayObj.date });
+                        }
+                        if (m.nextAdj.some(a => a.date === dayObj.date)) {
+                            dayObj.adj.push({ m, targetDate: dayObj.date });
+                        }
+                    }
+                });
             });
 
             const isAdmin = currentRole === 'admin';
 
             let upcomingHTML = '';
-            ['today', 'tomorrow', 'dayAfter'].forEach(key => {
-                const d = upcomingData[key];
+            upcomingList.forEach(d => {
                 const dayOfWeek = getDayOfWeekStr(d.date);
+                const cardBorder = d.offset === 0 ? 'border-blue-200 bg-blue-50/20' : 'border-gray-100 bg-gray-50/50';
                 upcomingHTML += `
-                    <div class="border border-gray-100 rounded-xl p-4 bg-gray-50/50">
+                    <div class="border ${cardBorder} rounded-xl p-4">
                         <h4 class="font-bold text-gray-700 mb-3 flex items-center justify-between border-b pb-2">
-                            ${d.label} <span class="text-xs text-gray-500 font-normal">${d.date} (週${dayOfWeek})</span>
+                            <span>${d.label}</span> <span class="text-xs text-gray-500 font-normal">${d.date} (週${dayOfWeek})</span>
                         </h4>
                         <div class="space-y-3">
                 `;
@@ -1567,8 +1579,8 @@
                     if (renderType === 'maintain') hasTask = m.nextMaint.includes(day);
                     else if (renderType === 'clean') {
                         hasTask = m.nextClean.includes(day);
-                        // 如果該天同時有保養或調機，強制不顯示清潔 (雙重防呆)
-                        if (m.nextMaint.includes(day) || m.nextAdj.some(a => a.date === day)) {
+                        // 如果該天同時有保養，強制不顯示清潔 (允許與調機同一天)
+                        if (m.nextMaint.includes(day)) {
                             hasTask = false;
                         }
                     }
@@ -2208,15 +2220,15 @@
                         showToast(`已排定保養，並自動取消當天清潔`, 'success');
                     }
                 } else if (isClean) {
-                    if (m.nextMaint.includes(d) || adjDates.includes(d)) {
-                        showToast('衝突錯誤：同一天已有保養或調機排程！', 'error');
+                    if (m.nextMaint.includes(d)) {
+                        showToast('衝突錯誤：同一天已有保養排程！', 'error');
                         closeRescheduleModal();
                         return;
                     }
                     if (!m.nextClean.includes(d)) m.nextClean.push(d);
                 } else if (isAdj) {
-                    if (m.nextMaint.includes(d) || m.nextClean.includes(d)) {
-                        showToast('衝突錯誤：同一天不可同時安排多種排程！', 'error');
+                    if (m.nextMaint.includes(d)) {
+                        showToast('衝突錯誤：同一天不可同時安排保養與調機！', 'error');
                         closeRescheduleModal();
                         return;
                     }
