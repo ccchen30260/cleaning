@@ -2200,18 +2200,11 @@
                 const adjDates = m.nextAdj.map(a => a.date);
                 
                 if (isMaintain) {
-                    // 若當天已有清潔排程，自動取消清潔
+                    // 若當天已有清潔排程，自動取消清潔 (保留保養與調機)
                     let autoRemovedClean = false;
                     if (m.nextClean.includes(d)) {
                         m.nextClean = m.nextClean.filter(date => date !== d);
                         autoRemovedClean = true;
-                    }
-
-                    // 調機衝突依然阻擋
-                    if (adjDates.includes(d)) {
-                        showToast('衝突錯誤：同一天不可同時安排保養與調機！', 'error');
-                        closeRescheduleModal();
-                        return;
                     }
 
                     if (!m.nextMaint.includes(d)) m.nextMaint.push(d);
@@ -2227,11 +2220,7 @@
                     }
                     if (!m.nextClean.includes(d)) m.nextClean.push(d);
                 } else if (isAdj) {
-                    if (m.nextMaint.includes(d)) {
-                        showToast('衝突錯誤：同一天不可同時安排保養與調機！', 'error');
-                        closeRescheduleModal();
-                        return;
-                    }
+                    // 調機排程可與保養、清潔排程安排在同一天
                     if (!adjDates.includes(d)) {
                         const sm = document.getElementById('reschedule-start-model').value.trim();
                         const em = document.getElementById('reschedule-end-model').value.trim();
