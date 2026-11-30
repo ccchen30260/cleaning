@@ -419,6 +419,26 @@
                 </div>
             </div>
 
+            <!-- 機台距離上次保養/清潔天數總覽 -->
+            <div class="bg-white p-4 md:p-5 rounded-xl border border-gray-100 shadow-sm space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-gray-100 pb-3">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <h3 class="text-base font-bold text-gray-800">各機台距離上次保養 / 清潔天數總覽</h3>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+                        <span class="px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">1週內 (0~7天)</span>
+                        <span class="px-2.5 py-1 rounded-md bg-sky-100 text-sky-800 border border-sky-200">2週內 (8~14天)</span>
+                        <span class="px-2.5 py-1 rounded-md bg-amber-100 text-amber-800 border border-amber-200">3週內 (15~21天)</span>
+                        <span class="px-2.5 py-1 rounded-md bg-orange-100 text-orange-800 border border-orange-200">4週內 (22~28天)</span>
+                        <span class="px-2.5 py-1 rounded-md bg-red-100 text-red-800 border border-red-200">超過4週 (29天以上/無紀錄)</span>
+                    </div>
+                </div>
+                <div id="machine-days-overview" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 max-h-[320px] overflow-y-auto pr-1">
+                    <!-- JS Injection -->
+                </div>
+            </div>
+
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                 <div class="overflow-auto max-h-[60vh]">
                     <table class="w-full text-left text-sm whitespace-nowrap">
@@ -1693,7 +1713,98 @@
             document.getElementById('filter-log-month-group').classList.toggle('hidden', mode !== 'month');
         }
 
+        function renderMachineDaysOverview() {
+            const container = document.getElementById('machine-days-overview');
+            if (!container) return;
+
+            const typeFilter = document.getElementById('filter-log-type')?.value || 'all';
+            const machineFilter = document.getElementById('filter-log-machine')?.value || 'all';
+
+            let targetMachines = [...machines];
+            if (machineFilter !== 'all') {
+                targetMachines = targetMachines.filter(m => m.id === machineFilter);
+            } else if (typeFilter !== 'all') {
+                targetMachines = targetMachines.filter(m => m.type === typeFilter);
+            }
+
+            if (targetMachines.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-6 text-sm text-gray-400">無符合篩選條件的機台</div>`;
+                return;
+            }
+
+            targetMachines.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+
+            const todayStr = getToday();
+            const todayDate = new Date(todayStr.replace(/-/g, '/'));
+            todayDate.setHours(0, 0, 0, 0);
+
+            const getStatusBadge = (lastDateStr, labelPrefix) => {
+                if (!lastDateStr) {
+                    return `<div class="flex justify-between items-center text-xs px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200">
+                        <span class="font-medium">${labelPrefix}</span>
+                        <span class="font-bold">無紀錄</span>
+                    </div>`;
+                }
+                const lastDate = new Date(lastDateStr.replace(/-/g, '/'));
+                lastDate.setHours(0, 0, 0, 0);
+                const diffDays = Math.floor((todayDate - lastDate) / (1000 * 60 * 60 * 24));
+                const displayDays = Math.max(0, diffDays);
+
+                let colorCls = '';
+                if (displayDays <= 7) {
+                    colorCls = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                } else if (displayDays <= 14) {
+                    colorCls = 'bg-sky-50 text-sky-800 border-sky-200';
+                } else if (displayDays <= 21) {
+                    colorCls = 'bg-amber-50 text-amber-800 border-amber-200';
+                } else if (displayDays <= 28) {
+                    colorCls = 'bg-orange-50 text-orange-800 border-orange-200';
+                } else {
+                    colorCls = 'bg-red-50 text-red-800 border-red-200';
+                }
+
+                const dayOfWeek = getDayOfWeekStr(lastDateStr);
+                const fullTipText = `最後一次${labelPrefix}日期：${lastDateStr} (週${dayOfWeek})`;
+
+                return `<div class="group relative flex justify-between items-center text-xs px-2.5 py-1.5 rounded-lg border cursor-help transition-shadow hover:shadow-sm ${colorCls}">
+                    <span class="font-medium">${labelPrefix}</span>
+                    <span class="font-bold">${displayDays} 天前</span>
+                    <!-- 自訂懸浮提示框：游標移入立即顯示完整日期 -->
+                    <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-gray-800 text-white text-[11px] font-medium rounded-lg shadow-lg whitespace-nowrap z-30">
+                        ${fullTipText}
+                        <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-800"></div>
+                    </div>
+                </div>`;
+            };
+
+            let html = '';
+            targetMachines.forEach(m => {
+                const maintLogs = logs.filter(l => l.machineId === m.id && l.type === 'maintain').sort((a, b) => b.date.localeCompare(a.date));
+                // 清潔天數計算：包含清潔與保養（因為保養亦包含清潔）
+                const cleanLogs = logs.filter(l => l.machineId === m.id && (l.type === 'clean' || l.type === 'maintain')).sort((a, b) => b.date.localeCompare(a.date));
+
+                const lastMaintDate = maintLogs.length > 0 ? maintLogs[0].date : null;
+                const lastCleanDate = cleanLogs.length > 0 ? cleanLogs[0].date : null;
+
+                html += `
+                    <div class="border border-gray-200 rounded-xl p-3 bg-gray-50/40 hover:bg-white hover:shadow-sm transition-all flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between border-b border-gray-100 pb-1.5">
+                            <span class="font-bold text-gray-800 text-sm">${m.name}</span>
+                            <span class="text-[11px] font-medium text-gray-500 bg-gray-200/70 px-2 py-0.5 rounded">${m.type}</span>
+                        </div>
+                        <div class="space-y-1.5">
+                            ${getStatusBadge(lastMaintDate, '保養')}
+                            ${getStatusBadge(lastCleanDate, '清潔')}
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
         function renderLogs() {
+            renderMachineDaysOverview();
             const typeFilterEl = document.getElementById('filter-log-type');
             const machineFilterEl = document.getElementById('filter-log-machine');
             const actionFilterEl = document.getElementById('filter-log-action');
