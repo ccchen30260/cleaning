@@ -172,7 +172,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <h3 class="text-lg font-semibold text-gray-800">近期待辦作業 (未來 6 天)</h3>
                         <div class="flex items-center gap-3 text-xs">
-                            <span class="flex items-center text-red-600 font-medium"><span class="w-2.5 h-2.5 rounded bg-red-100 border border-red-300 mr-1.5 inline-block"></span>紅色標籤：逾期未完成</span>
+                            <span class="flex items-center text-gray-800 font-medium"><span class="w-2.5 h-2.5 rounded bg-yellow-300 border border-yellow-500 mr-1.5 inline-block"></span>黃色標籤：逾期未完成</span>
                             <span class="admin-only hidden text-blue-600 font-medium">💡 點擊機台標籤可直接開啟執行作業視窗</span>
                         </div>
                     </div>
@@ -1303,8 +1303,8 @@
                     d.maint.forEach(item => { 
                         const isOverdue = item.targetDate < today;
                         const clickStr = isAdmin ? `onclick="openActionModal('${item.m.id}', 'maintain', '${item.targetDate}')"` : '';
-                        const colorCls = isOverdue ? 'bg-red-100 text-red-800 border-red-300' : 'bg-orange-100 text-orange-800 border-orange-200';
-                        const hoverCls = isAdmin ? (isOverdue ? 'cursor-pointer hover:bg-red-200 hover:shadow-sm active:scale-95' : 'cursor-pointer hover:bg-orange-200 hover:shadow-sm active:scale-95') : '';
+                        const colorCls = isOverdue ? 'bg-yellow-300 text-gray-900 border-yellow-500 font-bold' : 'bg-orange-100 text-orange-800 border-orange-200';
+                        const hoverCls = isAdmin ? (isOverdue ? 'cursor-pointer hover:bg-yellow-400 hover:shadow-sm active:scale-95' : 'cursor-pointer hover:bg-orange-200 hover:shadow-sm active:scale-95') : '';
                         const titleAttr = isOverdue ? `title="逾期排程 (${item.targetDate})"` : '';
                         upcomingHTML += `<button type="button" ${clickStr} ${titleAttr} class="${colorCls} px-2.5 py-1 rounded text-xs border font-medium transition-all ${hoverCls}">${item.m.name}</button>`; 
                     });
@@ -1317,8 +1317,8 @@
                     d.clean.forEach(item => { 
                         const isOverdue = item.targetDate < today;
                         const clickStr = isAdmin ? `onclick="openActionModal('${item.m.id}', 'clean', '${item.targetDate}')"` : '';
-                        const colorCls = isOverdue ? 'bg-red-100 text-red-800 border-red-300' : 'bg-teal-100 text-teal-800 border-teal-200';
-                        const hoverCls = isAdmin ? (isOverdue ? 'cursor-pointer hover:bg-red-200 hover:shadow-sm active:scale-95' : 'cursor-pointer hover:bg-teal-200 hover:shadow-sm active:scale-95') : '';
+                        const colorCls = isOverdue ? 'bg-yellow-300 text-gray-900 border-yellow-500 font-bold' : 'bg-teal-100 text-teal-800 border-teal-200';
+                        const hoverCls = isAdmin ? (isOverdue ? 'cursor-pointer hover:bg-yellow-400 hover:shadow-sm active:scale-95' : 'cursor-pointer hover:bg-teal-200 hover:shadow-sm active:scale-95') : '';
                         const titleAttr = isOverdue ? `title="逾期排程 (${item.targetDate})"` : '';
                         upcomingHTML += `<button type="button" ${clickStr} ${titleAttr} class="${colorCls} px-2.5 py-1 rounded text-xs border font-medium transition-all ${hoverCls}">${item.m.name}</button>`; 
                     });
@@ -1331,8 +1331,8 @@
                     d.adj.forEach(item => { 
                         const isOverdue = item.targetDate < today;
                         const clickStr = isAdmin ? `onclick="openActionModal('${item.m.id}', 'adjust', '${item.targetDate}')"` : '';
-                        const colorCls = isOverdue ? 'bg-red-100 text-red-800 border-red-300' : 'bg-indigo-100 text-indigo-800 border-indigo-200';
-                        const hoverCls = isAdmin ? (isOverdue ? 'cursor-pointer hover:bg-red-200 hover:shadow-sm active:scale-95' : 'cursor-pointer hover:bg-indigo-200 hover:shadow-sm active:scale-95') : '';
+                        const colorCls = isOverdue ? 'bg-yellow-300 text-gray-900 border-yellow-500 font-bold' : 'bg-indigo-100 text-indigo-800 border-indigo-200';
+                        const hoverCls = isAdmin ? (isOverdue ? 'cursor-pointer hover:bg-yellow-400 hover:shadow-sm active:scale-95' : 'cursor-pointer hover:bg-indigo-200 hover:shadow-sm active:scale-95') : '';
                         const titleAttr = isOverdue ? `title="逾期排程 (${item.targetDate})"` : '';
                         upcomingHTML += `<button type="button" ${clickStr} ${titleAttr} class="${colorCls} px-2.5 py-1 rounded text-xs border font-medium transition-all ${hoverCls}">${item.m.name}</button>`; 
                     });
